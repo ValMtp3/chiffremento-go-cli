@@ -291,7 +291,15 @@ Après une opération réussie avec une phrase saisie ou générée, elle demand
 
 Avec `-mode …`, ou quand l'entrée ou la sortie n'est pas un terminal, rien ne change : pas d'écran à part, la sortie reste simple.
 
-Au chiffrement, une fois le nom et la date conservés à l'intérieur du chiffré, elle propose de **brouiller ceux du fichier produit** : sortie sous un nom tiré au hasard — `3fb8db8ee5db3891.chto` — et datée du 1er janvier 2000. Le déchiffrement les restitue tous les deux. La date de *création*, elle, reste celle de l'écriture : aucun appel en espace utilisateur ne la change, le brouillage cache la date au regard ordinaire, pas à l'examen du disque.
+Au chiffrement d'un fichier, une seule question règle le **nom et la date d'origine**, et sa description montre la sortie réelle :
+
+| Réponse | Fichier produit | Au déchiffrement |
+|---|---|---|
+| **conserver** *(défaut)* | `rapport.pdf.chto`, nom et date rangés dans le chiffré | nom et date restitués |
+| **conserver, et masquer ceux du fichier chiffré** | nom tiré au hasard — `3fb8db8ee5db3891.chto` — daté du 1er janvier 2000 | nom et date restitués |
+| **ne pas conserver** | `rapport.pdf.chto`, rien dans le chiffré | date du jour |
+
+Un dossier n'est pas concerné : son archive porte déjà noms et dates. La date de *création*, elle, reste celle de l'écriture : aucun appel en espace utilisateur ne la change, le brouillage cache la date au regard ordinaire, pas à l'examen du disque.
 
 Quand le masquage de taille est activé, elle demande aussi la **largeur du palier**, en montrant ce que chaque cran coûte sur *ce* fichier : « 7.2 Mo → environ 8.0 Mo (+11.8 %) · tout ce qui pèse de 4.0 Mo à 8.0 Mo sort identique ».
 
@@ -781,7 +789,15 @@ After a successful operation with a typed or generated passphrase, it asks wheth
 
 With `-mode …`, or when input or output is not a terminal, nothing changes: no separate screen, the output stays plain.
 
-When encrypting, once the original name and date are kept inside the ciphertext, it offers to **scramble those of the file it writes**: a randomly drawn name — `3fb8db8ee5db3891.chto` — dated 1 January 2000. Decryption restores both. The *creation* date stays that of the actual write: no userspace call changes it, so the scrambling hides the date from an ordinary look, not from an inspection of the filesystem.
+When encrypting a file, a single question sets the **original name and date**, and its description shows the actual output:
+
+| Answer | File written | On decryption |
+|---|---|---|
+| **conserver** *(default)* | `rapport.pdf.chto`, name and date stored inside the ciphertext | name and date restored |
+| **conserver, et masquer ceux du fichier chiffré** | a randomly drawn name — `3fb8db8ee5db3891.chto` — dated 1 January 2000 | name and date restored |
+| **ne pas conserver** | `rapport.pdf.chto`, nothing inside the ciphertext | today's date |
+
+A folder is not concerned: its archive already carries names and dates. The *creation* date stays that of the actual write: no userspace call changes it, so the scrambling hides the date from an ordinary look, not from an inspection of the filesystem.
 
 When size masking is on, it also asks for the **bucket width**, showing what each step costs on *this* file: "7.2 Mo → environ 8.0 Mo (+11.8 %) · tout ce qui pèse de 4.0 Mo à 8.0 Mo sort identique".
 

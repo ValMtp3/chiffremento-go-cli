@@ -412,7 +412,7 @@ func TestPhraseProposeeALaSaisie(t *testing.T) {
 		appliquerDefauts(&o, false)
 		o.memoire = true
 		o.forceMemoire = "~42 bits — correct · cassé en quelques jours hors ligne"
-		form, ancre := encryptForm(&o, false, -1)
+		form, ancre := encryptForm(&o, false, -1, "doc.txt")
 		m := ouvrirEtape(t, form, ancre)
 		// algorithme, coût, compression, masquage, nom d'origine, puis la
 		// question de la phrase en mémoire : ni génération, ni saisie, ni

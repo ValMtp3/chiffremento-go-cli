@@ -422,7 +422,7 @@ func (p *pilote) validerOptionsParDefaut() {
 	p.valider("coût de la dérivation de clé")
 	p.valider("compresser avant chiffrement")
 	p.valider("masquer la taille réelle")
-	p.valider("conserver le nom et la date d'origine")
+	p.valider("nom et date d'origine")
 	p.valider("mot de passe") // générer une phrase, ou la saisir
 	p.attendre(curseur + "le saisir moi-même")
 	// Valide « le saisir moi-même » : le repère du champ de saisie est attendu
@@ -685,6 +685,20 @@ func TestE2EChiffrerPuisDechiffrer(t *testing.T) {
 	p.revenirAuMenu()
 	if _, err := os.Stat(filepath.Join(dossier, "secret.txt.chto")); err != nil {
 		t.Fatalf("aucun chiffré produit : %v", err)
+	}
+	// Options par défaut : le nom et la date d'origine sont rangés dans le
+	// chiffré, et la sortie garde un nom lisible, sans fichier caché à côté.
+	if d, err := pkg.Inspect(filepath.Join(dossier, "secret.txt.chto")); err != nil || !d.Metadata {
+		t.Fatalf("métadonnées absentes par défaut : %+v, %v", d, err)
+	}
+	entrees, err := os.ReadDir(dossier)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entrees {
+		if strings.HasPrefix(e.Name(), ".") {
+			t.Errorf("fichier caché laissé par le chiffrement : %s", e.Name())
+		}
 	}
 
 	// L'original retiré pendant que la session continue : le déchiffrement

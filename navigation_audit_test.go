@@ -70,7 +70,7 @@ func ecransDeLInterface() []ecranTeste {
 			monter: func(t *testing.T) (*huh.Form, huh.Field, []string) {
 				o := optionsChiffrement{}
 				appliquerDefauts(&o, false)
-				form, ancre := encryptForm(&o, false, 1024)
+				form, ancre := encryptForm(&o, false, 1024, "doc.txt")
 				return form, ancre, nil
 			},
 			toucheRetour:    "left",
@@ -85,7 +85,7 @@ func ecransDeLInterface() []ecranTeste {
 				o := optionsChiffrement{}
 				appliquerDefauts(&o, false)
 				o.genererPhrase = true
-				form, ancre := encryptForm(&o, false, 1024)
+				form, ancre := encryptForm(&o, false, 1024, "doc.txt")
 				// algorithme, coût, compression, taille masquée, métadonnées.
 				return form, ancre, []string{"enter", "enter", "enter", "enter", "enter"}
 			},
