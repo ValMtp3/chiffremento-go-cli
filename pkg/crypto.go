@@ -311,6 +311,9 @@ func (a *atomicFile) commit() error {
 	if err := a.f.Sync(); err != nil {
 		return fmt.Errorf("synchronisation sur disque: %w", err)
 	}
+	// Le nom à point du temporaire a pu valoir à celui-ci le drapeau « caché »
+	// de macOS, qui survivrait au renommage (visible_darwin.go).
+	rendreVisible(a.f)
 	if err := a.f.Close(); err != nil {
 		return fmt.Errorf("fermeture du fichier temporaire: %w", err)
 	}
@@ -392,6 +395,12 @@ func newAtomicDir(dest string) (*atomicDir, error) {
 func (a *atomicDir) commit() error {
 	if err := rendreDurable(a.path); err != nil {
 		return err
+	}
+	// Même raison que pour un fichier : le drapeau « caché » du temporaire
+	// survivrait au renommage. Seul le dossier racine porte un nom à point.
+	if d, err := os.Open(a.path); err == nil {
+		rendreVisible(d)
+		d.Close()
 	}
 	if err := basculer(a.path, a.dest); err != nil {
 		return err

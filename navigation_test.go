@@ -151,7 +151,7 @@ func TestRetourDepuis(t *testing.T) {
 // propre touche « précédent », faute d'un champ où aller.
 func TestRetourDepuisUneListe(t *testing.T) {
 	o := optionsChiffrement{}
-	form, ancre := encryptForm(&o, false, -1)
+	form, ancre := encryptForm(&o, false, -1, "doc.txt")
 	m := ouvrirEtape(t, form, ancre)
 
 	if m.form.GetFocusedField() != ancre {
@@ -168,7 +168,7 @@ func TestRetourDepuisUneListe(t *testing.T) {
 // quitte pas l'écran.
 func TestPasDeRetourDepuisLesQuestionsSuivantes(t *testing.T) {
 	o := optionsChiffrement{}
-	form, ancre := encryptForm(&o, false, -1)
+	form, ancre := encryptForm(&o, false, -1, "doc.txt")
 	m := ouvrirEtape(t, form, ancre)
 
 	envoyerEtape(t, m, touche("enter")) // l'algorithme est choisi
@@ -257,7 +257,7 @@ func TestListeOuverteSurToutesSesReponses(t *testing.T) {
 	// Le même piège sur une liste de trois options, telle qu'elle rouvre après
 	// un aller-retour depuis la confirmation d'écrasement.
 	o := optionsChiffrement{algo: pkg.AlgoCascade, kdf: pkg.KDFMaximum}
-	formEnc, ancre := encryptForm(&o, false, -1)
+	formEnc, ancre := encryptForm(&o, false, -1, "doc.txt")
 	vue := ouvrirEtape(t, formEnc, ancre).View()
 	for _, attendu := range []string{"aes-256-gcm", "cascade"} {
 		if !strings.Contains(vue, attendu) {
@@ -302,14 +302,13 @@ func TestOuiNonEstUneListe(t *testing.T) {
 // elles étaient déclarées dans tuiEncrypt plutôt que dans runTUI.
 func TestOptionsSurviventAuRetour(t *testing.T) {
 	saisi := optionsChiffrement{
-		algo:       pkg.AlgoChaCha,
-		kdf:        pkg.KDFMaximum,
-		pad:        true,
-		padNiveau:  pkg.PadFort,
-		garderMeta: true,
-		brouiller:  true,
-		password:   "phrase de passe déjà tapée",
-		confirm:    "phrase de passe déjà tapée",
+		algo:      pkg.AlgoChaCha,
+		kdf:       pkg.KDFMaximum,
+		pad:       true,
+		padNiveau: pkg.PadFort,
+		nomDate:   nomMasque,
+		password:  "phrase de passe déjà tapée",
+		confirm:   "phrase de passe déjà tapée",
 	}
 	o := saisi
 
@@ -348,6 +347,11 @@ func TestOptionsNeuvesPrennentLesDefauts(t *testing.T) {
 			}
 			if o.compresser != cas.estDossier {
 				t.Errorf("compression par défaut = %v, attendu %v", o.compresser, cas.estDossier)
+			}
+			// Le nom et la date d'origine sont conservés par défaut, et la sortie
+			// garde un nom lisible : jamais de nom tiré au hasard sans le demander.
+			if o.nomDate != nomConserve || !o.nomDate.garderMeta() || o.nomDate.brouiller() {
+				t.Errorf("nom et date par défaut = %d, attendu « conserver » (%d)", o.nomDate, nomConserve)
 			}
 		})
 	}
@@ -738,5 +742,47 @@ func TestEchapDansUnChampTexteRevientAuMenu(t *testing.T) {
 	envoyerHote(t, h, tea.KeyMsg{Type: tea.KeyEsc})
 	if err := issueRecue(t, issue); !errors.Is(err, errMenu) {
 		t.Fatalf("Échap dans le champ : %v, attendu errMenu", err)
+	}
+}
+
+// TestNomDateUneSeuleQuestion : conserver et masquer le nom et la date sont
+// une seule question, dont chaque réponse dit ce qu'elle produit sur le
+// fichier choisi. « conserver » est sous le curseur à l'ouverture.
+func TestNomDateUneSeuleQuestion(t *testing.T) {
+	o := optionsChiffrement{}
+	appliquerDefauts(&o, false)
+	form, ancre := encryptForm(&o, false, -1, "rapport.pdf")
+	m := ouvrirEtape(t, form, ancre)
+	for range 4 { // algorithme, coût, compression, masquage de taille
+		envoyerEtape(t, m, touche("enter"))
+	}
+	vue := m.View()
+	for _, attendu := range []string{
+		"nom et date d'origine",
+		"conserver  (défaut)",
+		"conserver, et masquer ceux du fichier chiffré",
+		"ne pas conserver",
+		"sortie : rapport.pdf" + extension,
+	} {
+		if !strings.Contains(vue, attendu) {
+			t.Errorf("%q absent de l'écran :\n%s", attendu, vue)
+		}
+	}
+	if strings.Contains(vue, "brouiller") {
+		t.Errorf("l'ancienne question du brouillage est encore là :\n%s", vue)
+	}
+
+	for _, cas := range []struct {
+		c                 choixNomDate
+		garder, brouiller bool
+	}{
+		{nomConserve, true, false},
+		{nomMasque, true, true},
+		{nomOublie, false, false},
+	} {
+		if cas.c.garderMeta() != cas.garder || cas.c.brouiller() != cas.brouiller {
+			t.Errorf("choix %d : garder=%v brouiller=%v, attendu %v %v",
+				cas.c, cas.c.garderMeta(), cas.c.brouiller(), cas.garder, cas.brouiller)
+		}
 	}
 }

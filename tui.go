@@ -634,8 +634,7 @@ type optionsChiffrement struct {
 	compresser bool
 	pad        bool
 	padNiveau  pkg.PadProfile
-	garderMeta bool
-	brouiller  bool
+	nomDate    choixNomDate
 	password   string
 	confirm    string
 
@@ -673,7 +672,10 @@ func secretChoisi(o *optionsChiffrement) string {
 
 // encryptForm construit l'écran des options. Il rend aussi son premier champ :
 // c'est l'ancre du retour vers le choix de la cible.
-func encryptForm(o *optionsChiffrement, estDossier bool, tailleClair int64) (*huh.Form, huh.Field) {
+//
+// nomClair est le nom du fichier à chiffrer : la question du nom et de la date
+// montre la sortie réelle plutôt qu'une règle abstraite.
+func encryptForm(o *optionsChiffrement, estDossier bool, tailleClair int64, nomClair string) (*huh.Form, huh.Field) {
 	algoChamp := huh.NewSelect[byte]().
 		Title("algorithme").
 		Options(
@@ -730,22 +732,27 @@ func encryptForm(o *optionsChiffrement, estDossier bool, tailleClair int64) (*hu
 				Value(&o.padNiveau),
 		).WithHideFunc(func() bool { return o.compresser || !o.pad }),
 
+		// Une seule question pour le nom et la date : deux oui/non enchaînés
+		// (conserver, puis brouiller) se lisaient mal, et un « oui » donné au
+		// second sans en mesurer l'effet faisait sortir le chiffré sous un nom
+		// tiré au hasard, daté de l'an 2000 — introuvable pour qui le cherchait
+		// sous son nom ou parmi les fichiers récents. Chaque réponse dit
+		// désormais ce qu'elle produit, sur *ce* fichier. Jamais pour un
+		// dossier : l'archive tar porte déjà noms et dates de chaque entrée.
+		//
+		// Select[byte] et non Select[choixNomDate] : la liste de l'algorithme
+		// instancie déjà le premier, un type de plus en coûtait 8 Kio de binaire.
 		huh.NewGroup(
-			ouiNon("conserver le nom et la date d'origine",
-				"stockés à l'intérieur du chiffré, donc restituables même sous un nom neutre",
-				&o.garderMeta),
+			huh.NewSelect[byte]().
+				Title("nom et date d'origine").
+				DescriptionFunc(func() string { return nomDateHint(o.nomDate, nomClair) }, &o.nomDate).
+				Options(
+					huh.NewOption("conserver  (défaut)", byte(nomConserve)),
+					huh.NewOption("conserver, et masquer ceux du fichier chiffré", byte(nomMasque)),
+					huh.NewOption("ne pas conserver", byte(nomOublie)),
+				).
+				Value((*byte)(&o.nomDate)),
 		).WithHideFunc(func() bool { return estDossier }),
-
-		// Le brouillage dépend de la réponse précédente, d'où son propre groupe :
-		// sans le nom gardé à l'intérieur, un nom tiré au hasard serait une perte
-		// sèche. La question n'apparaît donc qu'une fois les métadonnées
-		// conservées — et jamais pour un dossier, qui n'en porte pas.
-		huh.NewGroup(
-			ouiNon("brouiller le nom et la date du fichier chiffré",
-				"sortie sous un nom tiré au hasard, datée du 1er janvier 2000\n"+
-					"la date de création, elle, reste lisible dans le système de fichiers",
-				&o.brouiller),
-		).WithHideFunc(func() bool { return estDossier || !o.garderMeta }),
 
 		// Générer plutôt qu'inventer : la phrase proposée vaut environ 128 bits,
 		// bien au-delà de ce qu'un mot de passe tapé à la main atteint. Le
@@ -806,6 +813,7 @@ func appliquerDefauts(o *optionsChiffrement, estDossier bool) {
 	}
 	o.algo, o.kdf, o.padNiveau = pkg.AlgoAES, pkg.KDFStandard, pkg.PadStandard
 	o.compresser = estDossier
+	o.nomDate = nomConserve
 }
 
 func tuiEncrypt(path string, o *optionsChiffrement) error {
@@ -841,7 +849,7 @@ func tuiEncrypt(path string, o *optionsChiffrement) error {
 		if o.memoire {
 			o.forceMemoire = forcePhrase(phraseCourante())
 		}
-		form, ancre := encryptForm(o, estDossier, tailleClair)
+		form, ancre := encryptForm(o, estDossier, tailleClair, filepath.Base(path))
 		if err := lancerEtapeNommee("options", form, ancre); err != nil {
 			return err
 		}
@@ -854,16 +862,13 @@ func tuiEncrypt(path string, o *optionsChiffrement) error {
 		if o.compresser {
 			o.pad = false
 		}
-		// Même raison pour le brouillage : son groupe disparaît si les
-		// métadonnées ne sont plus conservées, mais un « oui » resté derrière
-		// enverrait le fichier sous un nom que plus rien ne permettrait de
-		// retrouver.
-		if !o.garderMeta {
-			o.brouiller = false
-		}
+		// Un dossier ne porte pas de métadonnées : la question est masquée, et
+		// la réponse par défaut restée derrière ne doit rien déclencher.
+		garderMeta := !estDossier && o.nomDate.garderMeta()
+		brouiller := !estDossier && o.nomDate.brouiller()
 
 		out := path + extension
-		if o.brouiller {
+		if brouiller {
 			// Un nom tiré au hasard n'entre en collision avec rien : la question
 			// de l'écrasement ne se pose donc pas, et nomBrouille a déjà vérifié
 			// que la place est libre.
@@ -874,7 +879,7 @@ func tuiEncrypt(path string, o *optionsChiffrement) error {
 			out = nom
 		}
 		ecraser := false
-		if !o.brouiller {
+		if !brouiller {
 			var err error
 			ecraser, err = confirmerEcrasement(out)
 			if errors.Is(err, errRetour) {
@@ -966,7 +971,7 @@ func tuiEncrypt(path string, o *optionsChiffrement) error {
 		if err := runJob(info, func(p func(int64, int64)) error {
 			return pkg.Encrypt(path, out, motDePasse, pkg.Options{
 				Algo: o.algo, Comp: compEncodee(o.compresser), Pad: o.pad, PadProfile: o.padNiveau,
-				KDF: o.kdf, Metadata: metaEncodee(o.garderMeta), Force: ecraser, Progress: p,
+				KDF: o.kdf, Metadata: metaEncodee(garderMeta), Force: ecraser, Progress: p,
 			})
 		}); err != nil {
 			return err
@@ -977,7 +982,7 @@ func tuiEncrypt(path string, o *optionsChiffrement) error {
 		} else {
 			errSuppression = supprimerOriginal(path, out, motDePasse, estDossier, avant)
 		}
-		if o.brouiller {
+		if brouiller {
 			// La date se pose après coup : le fichier n'existe pas avant. Elle se
 			// pose surtout en dernier, après supprimerOriginal — celui-ci relit le
 			// chiffré en entier pour l'authentifier avant d'effacer l'original, et
@@ -1926,6 +1931,41 @@ func padRegle(p pkg.PadProfile) string {
 		return "tous les fichiers d'une octave sortent à la même taille, jusqu'à +100 %"
 	default:
 		return "surcoût plafonné à ~12 %"
+	}
+}
+
+// choixNomDate : ce que deviennent le nom et la date d'un fichier chiffré.
+// Le zéro n'est pas une réponse, pour qu'appliquerDefauts reconnaisse des
+// options jamais renseignées.
+type choixNomDate byte
+
+const (
+	// nomConserve : sortie sous « nom.chto », nom et date rangés dans le
+	// chiffré et rendus au déchiffrement. C'est le défaut.
+	nomConserve choixNomDate = iota + 1
+	// nomMasque : les mêmes rangés dans le chiffré, mais la sortie prend un
+	// nom tiré au hasard et la date neutre (brouillage.go).
+	nomMasque
+	// nomOublie : rien n'est rangé dans le chiffré.
+	nomOublie
+)
+
+func (c choixNomDate) garderMeta() bool { return c != nomOublie }
+func (c choixNomDate) brouiller() bool  { return c == nomMasque }
+
+// nomDateHint dit ce que produit chaque réponse, sur le fichier choisi.
+func nomDateHint(c choixNomDate, nomClair string) string {
+	sortie := nomClair + extension
+	switch c {
+	case nomMasque:
+		return "sortie sous un nom tiré au hasard (ex. 3fb8db8ee5db3891" + extension + "), datée du 1er janvier 2000\n" +
+			"le vrai nom et la vraie date reviennent au déchiffrement ; la date de création reste lisible sur le disque"
+	case nomOublie:
+		return "sortie : " + sortie + "\n" +
+			"rien n'est rangé dans le chiffré : au déchiffrement, le fichier prendra la date du jour"
+	default:
+		return "sortie : " + sortie + "\n" +
+			"le nom et la date sont aussi rangés dans le chiffré, et reviennent au déchiffrement"
 	}
 }
 
