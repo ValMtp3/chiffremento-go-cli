@@ -4,7 +4,7 @@
 > - 🔥 **Priorité haute** · ⭐️ **Priorité moyenne** · ☁️ **Idées futures**
 > - 🟢 **Facile** | 🟡 **Moyen** | 🔴 **Difficile**
 
-Dernière version publiée : **v2.4.0**. Le format de fichier en est à la **v4**.
+Dernière version publiée : **v2.4.1**. Le format de fichier en est à la **v4**.
 
 ---
 
@@ -56,6 +56,10 @@ Flèche droite qui ne validait pas la dernière question d'un écran (explorateu
 - **Releases signées** : signature cosign de `checksums.txt`, SBOM par archive, attestation de provenance ; `install.sh` vérifie la signature
 - **Fiabilité** : plus aucun temporaire déchiffré après Ctrl+C, fermeture de la fenêtre ou plantage ; copie du mot de passe effacée avant la sortie ; course de données corrigée entre la saisie du mot de passe et sa confirmation
 - Le format de fichier ne change pas (v4)
+
+### v2.4.1 — correctifs
+
+Chiffré qui sortait caché dans le Finder (drapeau « caché » du temporaire à point, survivant au renommage, constaté jusque sur APFS), une seule question pour le nom et la date d'origine avec « conserver » par défaut au lieu de deux oui/non trompeurs, `install.sh` qui refuse toute installation sans `checksums.txt` ou d'un fichier qui n'y est pas listé, dépendances à jour dont `golang.org/x/crypto` 0.59.0. Le format de fichier ne change pas (v4).
 
 ---
 

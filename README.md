@@ -19,7 +19,7 @@
 **Chiffremento CLI** est un outil en ligne de commande écrit en Go pour chiffrer et déchiffrer des fichiers. Il s'utilise soit via une interface guidée, soit avec des flags pour les scripts.
 
 ```
-  chiffremento chiffrement  v2.4.0
+  chiffremento chiffrement  v2.4.1
 ┌────────────────────────────────────────────────────┐
 │  entrée    rapport-annuel.pdf             14.2 Mo  │
 │  sortie    rapport-annuel.pdf.chto                 │
@@ -32,6 +32,15 @@
 │  ████████████░░░░░░░░░░░░░░░░░░  42%      38 Mo/s  │
 └────────────────────────────────────────────────────┘
 ```
+
+## 🔧 Correctifs v2.4.1
+
+> Le **format de fichier** ne change pas : il reste en v4.
+
+- **👁️ Le fichier chiffré n'est plus caché dans le Finder.** Sous macOS, `rapport.txt.chto` pouvait sortir sous un nom normal mais invisible (visible seulement avec `cmd+maj+.`) : le fichier temporaire, dont le nom commence par un point, recevait le drapeau « caché », et ce drapeau restait après le renommage. Constaté sur le disque interne (APFS) comme sur exFAT ou un partage SMB. Le drapeau est retiré juste avant le renommage, pour un fichier comme pour un dossier extrait, dans l'interface comme en ligne de commande.
+- **🏷️ Une seule question pour le nom et la date d'origine.** Les deux oui/non enchaînés se lisaient mal : un « oui » au second faisait sortir le chiffré sous un nom tiré au hasard, daté du 1er janvier 2000, introuvable sous son nom comme parmi les fichiers récents. Une seule liste les remplace, et sa description montre la sortie réelle : conserver, conserver et masquer ceux du fichier chiffré, ne pas conserver. **Conserver est désormais le choix par défaut** (c'était « ne pas conserver ») : le nom et la date sont rangés, chiffrés, dans le `.chto`, et restitués au déchiffrement. La ligne de commande (`-meta`) ne change pas.
+- **📦 `install.sh` refuse toute installation non vérifiée.** Il refuse sans `checksums.txt`, et refuse tout fichier (archive ou binaire nu) qui n'y est pas listé. Avant, un simple avertissement précédait la copie dans `/usr/local/bin`.
+- **🔧 Dépendances à jour**, dont `golang.org/x/crypto` 0.59.0 (avis GO-2026-5932 : le paquet concerné n'est pas utilisé par chiffremento).
 
 ## ✨ Nouveautés v2.4
 
@@ -62,7 +71,7 @@ Lancer `chiffremento` ouvre maintenant une vraie application plein écran, et l'
   - Une source modifiée depuis le chiffrement n'est jamais effacée, et l'écran dit pourquoi la source n'a pas pu être relevée.
   - L'écriture reste atomique quand l'entrée est un flux. `-out /dev/null`, un tube nommé ou un lien symbolique reçoivent de nouveau les octets.
   - Un nom d'origine contenant « : » est accepté avec `-meta minimal`.
-  - `install.sh` refuse toute installation sans `checksums.txt`, et refuse tout fichier (archive ou binaire nu) qui n'y est pas listé.
+  - `install.sh` refuse une archive absente de `checksums.txt`.
 
 ## ✨ Nouveautés v2.2
 
@@ -531,6 +540,15 @@ MIT — voir [LICENSE](LICENSE). Les composants et données de tiers (zxcvbn, li
 
 **Chiffremento CLI** is a command-line tool written in Go for encrypting and decrypting files. It offers a guided interface, or flags for scripting.
 
+## 🔧 Fixes in v2.4.1
+
+> The **file format** does not change: it stays at v4.
+
+- **👁️ The encrypted file is no longer hidden in the Finder.** On macOS, `rapport.txt.chto` could come out under a normal name yet invisible (only shown with `cmd+shift+.`): the temporary file, whose name starts with a dot, got the "hidden" flag, and the flag survived the rename. Seen on the internal disk (APFS) as well as on exFAT or an SMB share. The flag is now cleared right before the rename, for a file as for an extracted folder, in the interface as on the command line.
+- **🏷️ A single question for the original name and date.** The two chained yes/no questions read badly: a "yes" to the second wrote the ciphertext under a randomly drawn name, dated 1 January 2000, impossible to find by name or among recent files. A single list replaces them, and its description shows the actual output: conserver (keep), conserver et masquer (keep, and hide those of the encrypted file), ne pas conserver (don't keep). **Keeping is now the default** (it used to be "don't keep"): the name and date are stored, encrypted, inside the `.chto` and restored on decryption. The command line (`-meta`) does not change.
+- **📦 `install.sh` refuses any unverified installation.** It refuses to run without `checksums.txt`, and refuses any file (archive or bare binary) not listed in it. Before, a mere warning preceded the copy into `/usr/local/bin`.
+- **🔧 Dependencies updated**, including `golang.org/x/crypto` 0.59.0 (advisory GO-2026-5932: the affected package is not used by chiffremento).
+
 ## ✨ New in v2.4
 
 Running `chiffremento` now opens a real full-screen application, and the strength meter knows French. Releases are also signed, so you can check they come from the repository.
@@ -560,7 +578,7 @@ Running `chiffremento` now opens a real full-screen application, and the strengt
   - A source modified since encryption is never deleted, and the screen says why the source could not be recorded.
   - Writing stays atomic when the input is a stream. `-out /dev/null`, a named pipe or a symlink receive the bytes again.
   - An original name containing « : » is accepted with `-meta minimal`.
-  - `install.sh` refuses to install anything without `checksums.txt`, and refuses any file (archive or bare binary) not listed in it.
+  - `install.sh` refuses an archive missing from `checksums.txt`.
 
 ## ✨ New in v2.2
 
